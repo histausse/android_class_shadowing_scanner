@@ -6,12 +6,11 @@ from pathlib import Path
 from getpass import getpass
 
 from .androzoo import download_apk
+from .data import ApkData
 from .analysis import analyze
 
 
 def main():
-    import pprint
-
     parser = ArgumentParser(
         prog="Android Class Shadowing Scanner",
         description="Scan application for patern that could be reveling of class shadowing obfuscation",
@@ -21,6 +20,11 @@ def main():
         "--sha256", help="The sha256 hash of the APK to download", type=str
     )
     apk_parser.add_argument("--apk", help="The APK to use", type=Path)
+    apk_parser.add_argument(
+        "--sha256-list",
+        help="A file containing a list of application sha256s (one by line)",
+        type=Path,
+    )
     key_parser = parser.add_mutually_exclusive_group(required=False)
     key_parser.add_argument(
         "--api-key-file",
@@ -30,6 +34,12 @@ def main():
     key_parser.add_argument(
         "--api-key", help="The Androzoo API key (Usage NOT recommanded)", type=str
     )
+    parser.add_argument(
+        "--output-dir",
+        help="The directory where to output results, when no set results are printed to stdout",
+        type=Path,
+    )
+
     SECRET_STORAGE_IMPORTED = False
     try:
         import secretstorage
@@ -45,6 +55,11 @@ def main():
         pass
     args = parser.parse_args()
 
+    if args.output_dir:
+        if not args.output_dir.is_dir():
+            raise RuntimeError("--output-dir must be a directory")
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+
     if args.apk:
         with args.apk.open("rb") as file:
             with zipfile.ZipFile(file) as apk:
@@ -55,6 +70,10 @@ def main():
     sha256s = []
     if args.sha256:
         sha256s.append(args.sha256)
+    if args.sha256_list:
+        with args.sha256_list.open("r") as file:
+            for line in file:
+                sha256s.append(line.strip())
 
     api_key = ""
     if args.api_key:
@@ -79,6 +98,12 @@ def main():
         api_key = getpass(prompt="Androzoo API key: ").strip()
 
     for sha256 in sha256s:
+        if args.output_dir and (args.output_dir / sha256).exists():
+            continue
         with zipfile.ZipFile(io.BytesIO(download_apk(sha256, api_key))) as apk:
             entry = analyze(apk, sha256)
-            pprint.pprint(entry)
+            if not args.output_dir:
+                print(entry.to_string())
+            else:
+                with (args.output_dir / sha256).open("w") as file:
+                    file.write(entry)

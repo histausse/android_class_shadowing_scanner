@@ -18,6 +18,7 @@ from .platform_classes import (
     PLATFORM_34_CLASSES,
     SDK_34_CLASSES,
 )
+from .data import ApkData
 
 # Remove Androguard logs
 logger.remove()
@@ -56,27 +57,6 @@ androguard.core.dex.HiddenApiClassDataItem.DomapiApiFlag = PatchedDomapiApiFlag
 androguard.core.dex.HiddenApiClassDataItem.RestrictionApiFlag = (
     PatchedRestrictionApiFlag
 )
-
-
-@dataclass
-class ApkData:
-    sha256: str
-    nb_duplicate_classes: int
-    nb_platform_32_classes: int
-    nb_platform_non_sdk_32_classes: int
-    nb_sdk_32_classes: int
-    nb_platform_33_classes: int
-    nb_platform_non_sdk_33_classes: int
-    nb_sdk_33_classes: int
-    nb_platform_34_classes: int
-    nb_platform_non_sdk_34_classes: int
-    nb_sdk_34_classes: int
-    has_classes0_dex: bool
-    has_classes1_dex: bool
-    has_classes0X_dex: bool
-    has_classes_dex_over_10: bool
-    has_non_numeric_classes_dex: bool
-    has_non_consecutive_classes_dex: bool
 
 
 @dataclass
