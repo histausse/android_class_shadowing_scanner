@@ -1,214 +1,84 @@
 import zipfile
 import io
 
-from dataclasses import dataclass, asdict
-from enum import IntEnum
+from argparse import ArgumentParser
+from pathlib import Path
+from getpass import getpass
 
-import androguard.core.dex  # type: ignore
-from androguard.core.dex import DEX  # type: ignore
-
-# loguru -> logging framework used by androgard
-from loguru import logger  # type: ignore
-
-from .platform_classes import (
-    PLATFORM_32_CLASSES,
-    SDK_32_CLASSES,
-    PLATFORM_33_CLASSES,
-    SDK_33_CLASSES,
-    PLATFORM_34_CLASSES,
-    SDK_34_CLASSES,
-)
-
-# Remove Androguard logs
-logger.remove()
-
-
-# Patch Androguard
-class PatchedDomapiApiFlag(IntEnum):
-    NONE = 0
-    CORE_PLATFORM_API = 1
-    TEST_API = 2
-    UNKN_3 = 3
-    UNKN_4 = 4
-    UNKN_5 = 5
-    UNKN_6 = 6
-    UNKN_7 = 7
-    UNKN_8 = 8
-    UNKN_9 = 9
-    INKN_10 = 10
-
-
-class PatchedRestrictionApiFlag(IntEnum):
-    WHITELIST = 0
-    GREYLIST = 1
-    BLACKLIST = 2
-    GREYLIST_MAX_O = 3
-    GREYLIST_MAX_P = 4
-    GREYLIST_MAX_Q = 5
-    GREYLIST_MAX_R = 6
-    GREYLIST_MAX_7 = 7
-    GREYLIST_MAX_8 = 8
-    GREYLIST_MAX_9 = 9
-    GREYLIST_MAX_10 = 10
-
-
-androguard.core.dex.HiddenApiClassDataItem.DomapiApiFlag = PatchedDomapiApiFlag
-androguard.core.dex.HiddenApiClassDataItem.RestrictionApiFlag = (
-    PatchedRestrictionApiFlag
-)
-
-
-@dataclass
-class Entry:
-    # sha256: str
-    nb_duplicate_classes: int
-    nb_platform_32_classes: int
-    nb_platform_non_sdk_32_classes: int
-    nb_sdk_32_classes: int
-    nb_platform_33_classes: int
-    nb_platform_non_sdk_33_classes: int
-    nb_sdk_33_classes: int
-    nb_platform_34_classes: int
-    nb_platform_non_sdk_34_classes: int
-    nb_sdk_34_classes: int
-    has_classes0_dex: bool
-    has_classes1_dex: bool
-    has_classes0X_dex: bool
-    has_classes_dex_over_10: bool
-    has_non_numeric_classes_dex: bool
-    has_non_consecutive_classes_dex: bool
-
-
-@dataclass
-class PlatformClassesData:
-    nb_duplicate_classes: int
-    nb_platform_32_classes: int
-    nb_platform_non_sdk_32_classes: int
-    nb_sdk_32_classes: int
-    nb_platform_33_classes: int
-    nb_platform_non_sdk_33_classes: int
-    nb_sdk_33_classes: int
-    nb_platform_34_classes: int
-    nb_platform_non_sdk_34_classes: int
-    nb_sdk_34_classes: int
-
-
-def scan_classes(apk: zipfile.ZipFile, file_names: set[str]) -> PlatformClassesData:
-    all_classes = set()
-    duplicated_classes = set()
-    platform_32_classes = set()
-    sdk_32_classes = set()
-    platform_non_sdk_32_classes = set()
-    platform_33_classes = set()
-    sdk_33_classes = set()
-    platform_non_sdk_33_classes = set()
-    platform_34_classes = set()
-    sdk_34_classes = set()
-    platform_non_sdk_34_classes = set()
-    for name in file_names:
-        with apk.open(name) as dex_f:
-            dex = DEX(dex_f.read())
-            for clazz in map(lambda c: c.name, dex.get_classes()):
-                if clazz in all_classes:
-                    duplicated_classes.add(clazz)
-                if clazz in PLATFORM_32_CLASSES:
-                    platform_32_classes.add(clazz)
-                if clazz in SDK_32_CLASSES:
-                    sdk_32_classes.add(clazz)
-                if clazz in PLATFORM_32_CLASSES and clazz not in SDK_32_CLASSES:
-                    platform_non_sdk_32_classes.add(clazz)
-                if clazz in PLATFORM_33_CLASSES:
-                    platform_33_classes.add(clazz)
-                if clazz in SDK_33_CLASSES:
-                    sdk_33_classes.add(clazz)
-                if clazz in PLATFORM_33_CLASSES and clazz not in SDK_33_CLASSES:
-                    platform_non_sdk_33_classes.add(clazz)
-                if clazz in PLATFORM_34_CLASSES:
-                    platform_34_classes.add(clazz)
-                if clazz in SDK_34_CLASSES:
-                    sdk_34_classes.add(clazz)
-                if clazz in PLATFORM_34_CLASSES and clazz not in SDK_34_CLASSES:
-                    platform_non_sdk_34_classes.add(clazz)
-                all_classes.add(clazz)
-    return PlatformClassesData(
-        nb_duplicate_classes=len(duplicated_classes),
-        nb_platform_32_classes=len(platform_32_classes),
-        nb_platform_non_sdk_32_classes=len(platform_non_sdk_32_classes),
-        nb_sdk_32_classes=len(sdk_32_classes),
-        nb_platform_33_classes=len(platform_33_classes),
-        nb_platform_non_sdk_33_classes=len(platform_non_sdk_33_classes),
-        nb_sdk_33_classes=len(sdk_33_classes),
-        nb_platform_34_classes=len(platform_34_classes),
-        nb_platform_non_sdk_34_classes=len(platform_non_sdk_34_classes),
-        nb_sdk_34_classes=len(sdk_34_classes),
-    )
-
-
-def analyze(apk: zipfile.ZipFile) -> Entry:
-    classes_dex = set(
-        filter(
-            lambda name: name.startswith("classes") and name.endswith(".dex"),
-            apk.namelist(),
-        )
-    )
-    dex_numbers = list(
-        map(
-            int,
-            filter(
-                lambda string: string not in ("", "1")
-                and string.isnumeric()
-                and string[0] != "0",
-                map(
-                    lambda name: name.removeprefix("classes").removesuffix(".dex"),
-                    classes_dex,
-                ),
-            ),
-        )
-    )
-    dex_numbers.sort()
-
-    has_non_numeric_classes_dex = False
-    for name in classes_dex:
-        if name == "classes.dex":
-            continue
-        if not name.removeprefix("classes").removesuffix(".dex").isnumeric():
-            has_non_numeric_classes_dex = True
-
-    has_non_consecutive_classes_dex = False
-    if "classes.dex" in classes_dex and dex_numbers:
-        has_non_consecutive_classes_dex = True
-    last_number = 1
-    for i in range(len(dex_numbers)):
-        if dex_numbers[i] == 0 or dex_numbers[i] == 1:
-            continue
-        # the list is sorted
-        if dex_numbers[i] != last_number + 1:
-            has_non_consecutive_classes_dex = True
-            break
-
-    platform_classes_data = scan_classes(apk, classes_dex)
-
-    return Entry(
-        **asdict(platform_classes_data),
-        has_classes0_dex="classes0.dex" in classes_dex,
-        has_classes1_dex="classes1.dex" in classes_dex,
-        has_classes0X_dex=any(
-            map(lambda name: name.startswith("classes0"), classes_dex)
-        ),
-        has_classes_dex_over_10=any(map(lambda x: x >= 10, dex_numbers)),
-        has_non_numeric_classes_dex=has_non_numeric_classes_dex,
-        has_non_consecutive_classes_dex=has_non_consecutive_classes_dex,
-    )
+from .androzoo import download_apk
+from .analysis import analyze
 
 
 def main():
-    import sys
     import pprint
 
-    with open(sys.argv[1], "rb") as file:
-        apk = file.read()
+    parser = ArgumentParser(
+        prog="Android Class Shadowing Scanner",
+        description="Scan application for patern that could be reveling of class shadowing obfuscation",
+    )
+    apk_parser = parser.add_mutually_exclusive_group(required=True)
+    apk_parser.add_argument(
+        "--sha256", help="The sha256 hash of the APK to download", type=str
+    )
+    apk_parser.add_argument("--apk", help="The APK to use", type=Path)
+    key_parser = parser.add_mutually_exclusive_group(required=False)
+    key_parser.add_argument(
+        "--api-key-file",
+        help="The path to a file containing the Androzoo API key",
+        type=Path,
+    )
+    key_parser.add_argument(
+        "--api-key", help="The Androzoo API key (Usage NOT recommanded)", type=str
+    )
+    SECRET_STORAGE_IMPORTED = False
+    try:
+        import secretstorage
 
-    with zipfile.ZipFile(io.BytesIO(apk)) as apk:
-        entry = analyze(apk)
+        SECRET_STORAGE_IMPORTED = True
 
-    pprint.pprint(entry)
+        key_parser.add_argument(
+            "--api-key-keyring-id",
+            help="The ID of the Androzoo API key in the secret service storage",
+            type=str,
+        )
+    except ModuleNotFoundError:
+        pass
+    args = parser.parse_args()
+
+    if args.apk:
+        with args.apk.open("rb") as file:
+            with zipfile.ZipFile(file) as apk:
+                entry = analyze(apk)
+            pprint.pprint(entry)
+            exit()
+
+    sha256s = []
+    if args.sha256:
+        sha256s.append(args.sha256)
+
+    api_key = ""
+    if args.api_key:
+        api_key = args.api_key
+    if args.api_key_file:
+        with args.api_key_file.open("r") as file:
+            api_key = file.read().strip()
+    if SECRET_STORAGE_IMPORTED and not api_key:
+        if args.api_key_keyring_id:
+            key_id = args.api_key_keyring_id
+        else:
+            key_id = "androzoo"
+        try:
+            with secretstorage.dbus_init() as connection:
+                collection = secretstorage.get_default_collection(connection)
+                item = next(collection.search_items({"Title": key_id}))
+                item.unlock()
+                api_key = item.get_secret().decode("utf-8").strip()
+        except:
+            pass
+    if not api_key:
+        api_key = getpass(prompt="Androzoo API key: ").strip()
+
+    for sha256 in sha256s:
+        with zipfile.ZipFile(io.BytesIO(download_apk(sha256, api_key))) as apk:
+            entry = analyze(apk, sha256)
+            pprint.pprint(entry)
