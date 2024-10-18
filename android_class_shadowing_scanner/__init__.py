@@ -1,5 +1,7 @@
 import zipfile
 import io
+import hashlib
+import pprint
 
 from argparse import ArgumentParser
 from pathlib import Path
@@ -21,6 +23,11 @@ def main():
     )
     apk_parser.add_argument("--apk", help="The APK to use", type=Path)
     apk_parser.add_argument(
+        "--apk-list",
+        help="A file containing a list of path to application (one by line)",
+        type=Path,
+    )
+    apk_parser.add_argument(
         "--sha256-list",
         help="A file containing a list of application sha256s (one by line)",
         type=Path,
@@ -38,6 +45,11 @@ def main():
         "--output-dir",
         help="The directory where to output results, when no set results are printed to stdout",
         type=Path,
+    )
+    parser.add_argument(
+        "--pprint",
+        help="Print the result with pprint and add more information when available",
+        action="store_true",
     )
 
     SECRET_STORAGE_IMPORTED = False
@@ -60,19 +72,49 @@ def main():
             raise RuntimeError("--output-dir must be a directory")
         args.output_dir.mkdir(parents=True, exist_ok=True)
 
+    # Case 1: apk from file
+    apks = []
     if args.apk:
-        with args.apk.open("rb") as file:
-            with zipfile.ZipFile(file) as apk:
-                entry = analyze(apk)
-            pprint.pprint(entry)
-            exit()
+        apks.append(args.apk)
+    if args.apk_list:
+        with args.apk_list.open("r") as file:
+            for line in file:
+                if not line.strip():
+                    continue
+                apks.append(Path(line.strip()))
 
+    for apk_path in apks:
+        with apk_path.open("rb") as file:
+            digest = hashlib.file_digest(file, "sha256")
+            sha256 = digest.hexdigest().upper()
+        if args.output_dir and (args.output_dir / sha256).exists():
+            continue
+
+        if args.pprint:
+            print(f"APK: {str(apk_path)}")
+        with apk_path.open("rb") as file:
+            with zipfile.ZipFile(file) as apk:
+                entry = analyze(apk, sha256, verbose=args.pprint)
+        if args.pprint:
+            pprint.pprint(entry)
+        if not args.output_dir:
+            print(entry.to_string())
+        else:
+            with (args.output_dir / sha256).open("w") as file:
+                file.write(entry)
+
+    if apks:
+        exit()
+
+    # Case 2: apk from SHA256
     sha256s = []
     if args.sha256:
         sha256s.append(args.sha256)
     if args.sha256_list:
         with args.sha256_list.open("r") as file:
             for line in file:
+                if not line.strip():
+                    continue
                 sha256s.append(line.strip())
 
     api_key = ""
@@ -101,9 +143,11 @@ def main():
         if args.output_dir and (args.output_dir / sha256).exists():
             continue
         with zipfile.ZipFile(io.BytesIO(download_apk(sha256, api_key))) as apk:
-            entry = analyze(apk, sha256)
-            if not args.output_dir:
-                print(entry.to_string())
-            else:
-                with (args.output_dir / sha256).open("w") as file:
-                    file.write(entry)
+            entry = analyze(apk, sha256, verbose=args.pprint)
+        if args.pprint:
+            pprint.pprint(entry)
+        if not args.output_dir:
+            print(entry.to_string())
+        else:
+            with (args.output_dir / sha256).open("w") as file:
+                file.write(entry)

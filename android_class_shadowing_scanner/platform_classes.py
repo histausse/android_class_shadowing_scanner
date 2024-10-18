@@ -9,6 +9,13 @@ SDK_33_CLASSES = set()
 PLATFORM_34_CLASSES = set()
 SDK_34_CLASSES = set()
 
+# Classes added by D8 for internal stuff
+D8_CLASSES = {
+    "Ldalvik/annotation/InnerClass;",
+    "Ldalvik/annotation/Signature;",
+    "Ldalvik/annotation/EnclosingMethod;",
+}
+
 with (local_dir / "android-32" / "classes.txt").open() as file:
     for line in file:
         class_name = line.strip()

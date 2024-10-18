@@ -6,15 +6,18 @@ from typing import Self
 class ApkData:
     sha256: str
     nb_duplicate_classes: int
-    nb_platform_32_classes: int
-    nb_platform_non_sdk_32_classes: int
-    nb_sdk_32_classes: int
-    nb_platform_33_classes: int
-    nb_platform_non_sdk_33_classes: int
-    nb_sdk_33_classes: int
-    nb_platform_34_classes: int
-    nb_platform_non_sdk_34_classes: int
-    nb_sdk_34_classes: int
+    nb_def_platform_32_classes: int
+    nb_def_platform_non_sdk_32_classes: int
+    nb_def_sdk_32_classes: int
+    nb_ref_platform_non_sdk_32_classes: int
+    nb_def_platform_33_classes: int
+    nb_def_platform_non_sdk_33_classes: int
+    nb_def_sdk_33_classes: int
+    nb_ref_platform_non_sdk_33_classes: int
+    nb_def_platform_34_classes: int
+    nb_def_platform_non_sdk_34_classes: int
+    nb_def_sdk_34_classes: int
+    nb_ref_platform_non_sdk_34_classes: int
     has_classes0_dex: bool
     has_classes1_dex: bool
     has_classes0X_dex: bool

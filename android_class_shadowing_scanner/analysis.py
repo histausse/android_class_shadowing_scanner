@@ -17,6 +17,7 @@ from .platform_classes import (
     SDK_33_CLASSES,
     PLATFORM_34_CLASSES,
     SDK_34_CLASSES,
+    D8_CLASSES,
 )
 from .data import ApkData
 
@@ -62,29 +63,37 @@ androguard.core.dex.HiddenApiClassDataItem.RestrictionApiFlag = (
 @dataclass
 class PlatformClassesData:
     nb_duplicate_classes: int
-    nb_platform_32_classes: int
-    nb_platform_non_sdk_32_classes: int
-    nb_sdk_32_classes: int
-    nb_platform_33_classes: int
-    nb_platform_non_sdk_33_classes: int
-    nb_sdk_33_classes: int
-    nb_platform_34_classes: int
-    nb_platform_non_sdk_34_classes: int
-    nb_sdk_34_classes: int
+    nb_def_platform_32_classes: int
+    nb_def_platform_non_sdk_32_classes: int
+    nb_def_sdk_32_classes: int
+    nb_ref_platform_non_sdk_32_classes: int
+    nb_def_platform_33_classes: int
+    nb_def_platform_non_sdk_33_classes: int
+    nb_def_sdk_33_classes: int
+    nb_ref_platform_non_sdk_33_classes: int
+    nb_def_platform_34_classes: int
+    nb_def_platform_non_sdk_34_classes: int
+    nb_def_sdk_34_classes: int
+    nb_ref_platform_non_sdk_34_classes: int
 
 
-def scan_classes(apk: zipfile.ZipFile, file_names: set[str]) -> PlatformClassesData:
+def scan_classes(
+    apk: zipfile.ZipFile, file_names: set[str], verbose: bool = False
+) -> PlatformClassesData:
     all_classes = set()
     duplicated_classes = set()
     platform_32_classes = set()
     sdk_32_classes = set()
     platform_non_sdk_32_classes = set()
+    ref_platform_non_sdk_32_classes = set()
     platform_33_classes = set()
     sdk_33_classes = set()
     platform_non_sdk_33_classes = set()
+    ref_platform_non_sdk_33_classes = set()
     platform_34_classes = set()
     sdk_34_classes = set()
     platform_non_sdk_34_classes = set()
+    ref_platform_non_sdk_34_classes = set()
     for name in file_names:
         with apk.open(name) as dex_f:
             dex = DEX(dex_f.read())
@@ -110,21 +119,103 @@ def scan_classes(apk: zipfile.ZipFile, file_names: set[str]) -> PlatformClassesD
                 if clazz in PLATFORM_34_CLASSES and clazz not in SDK_34_CLASSES:
                     platform_non_sdk_34_classes.add(clazz)
                 all_classes.add(clazz)
+    types = dex.map_list.get_item_type(
+        androguard.core.dex.TypeMapItem.TYPE_ID_ITEM
+    ).type
+    for ty in types:
+        ty_name = ty.descriptor_idx_value
+        if len(ty_name) < 2:
+            continue
+        if (
+            ty_name in PLATFORM_32_CLASSES
+            and not ty_name in SDK_32_CLASSES
+            and ty_name not in D8_CLASSES
+        ):
+            ref_platform_non_sdk_32_classes.add(ty_name)
+        if (
+            ty_name in PLATFORM_33_CLASSES
+            and not ty_name in SDK_33_CLASSES
+            and ty_name not in D8_CLASSES
+        ):
+            ref_platform_non_sdk_33_classes.add(ty_name)
+        if (
+            ty_name in PLATFORM_34_CLASSES
+            and not ty_name in SDK_34_CLASSES
+            and ty_name not in D8_CLASSES
+        ):
+            ref_platform_non_sdk_34_classes.add(ty_name)
+    if verbose:
+        if duplicated_classes:
+            print("Duplicated classes:")
+            for cl in duplicated_classes:
+                print(f"    {cl}")
+        if platform_32_classes:
+            print("Redefined Platform Classes (v32):")
+            for cl in platform_32_classes:
+                print(f"    {cl}")
+        if sdk_32_classes:
+            print("Redefined SDK Classes (v32):")
+            for cl in sdk_32_classes:
+                print(f"    {cl}")
+        if platform_non_sdk_32_classes:
+            print("Redefined non-SDK Platform Classes (v32):")
+            for cl in platform_non_sdk_32_classes:
+                print(f"    {cl}")
+        if ref_platform_non_sdk_32_classes:
+            print("Reference to non-SDK Platform Classes (v32):")
+            for cl in ref_platform_non_sdk_32_classes:
+                print(f"    {cl}")
+        if platform_33_classes:
+            print("Redefined Platform Classes (v33):")
+            for cl in platform_33_classes:
+                print(f"    {cl}")
+        if sdk_33_classes:
+            print("Redefined SDK Classes (v33):")
+            for cl in sdk_33_classes:
+                print(f"    {cl}")
+        if platform_non_sdk_33_classes:
+            print("Redefined non-SDK Platform Classes (v33):")
+            for cl in platform_non_sdk_33_classes:
+                print(f"    {cl}")
+        if ref_platform_non_sdk_33_classes:
+            print("Reference to non-SDK Platform Classes (v33):")
+            for cl in ref_platform_non_sdk_33_classes:
+                print(f"    {cl}")
+        if platform_34_classes:
+            print("Redefined Platform Classes (v34):")
+            for cl in platform_34_classes:
+                print(f"    {cl}")
+        if sdk_34_classes:
+            print("Redefined SDK Classes (v34):")
+            for cl in sdk_34_classes:
+                print(f"    {cl}")
+        if platform_non_sdk_34_classes:
+            print("Redefined non-SDK Platform Classes (v34):")
+            for cl in platform_non_sdk_34_classes:
+                print(f"    {cl}")
+        if ref_platform_non_sdk_34_classes:
+            print("Reference to non-SDK Platform Classes (v34):")
+            for cl in ref_platform_non_sdk_34_classes:
+                print(f"    {cl}")
+
     return PlatformClassesData(
         nb_duplicate_classes=len(duplicated_classes),
-        nb_platform_32_classes=len(platform_32_classes),
-        nb_platform_non_sdk_32_classes=len(platform_non_sdk_32_classes),
-        nb_sdk_32_classes=len(sdk_32_classes),
-        nb_platform_33_classes=len(platform_33_classes),
-        nb_platform_non_sdk_33_classes=len(platform_non_sdk_33_classes),
-        nb_sdk_33_classes=len(sdk_33_classes),
-        nb_platform_34_classes=len(platform_34_classes),
-        nb_platform_non_sdk_34_classes=len(platform_non_sdk_34_classes),
-        nb_sdk_34_classes=len(sdk_34_classes),
+        nb_def_platform_32_classes=len(platform_32_classes),
+        nb_def_platform_non_sdk_32_classes=len(platform_non_sdk_32_classes),
+        nb_def_sdk_32_classes=len(sdk_32_classes),
+        nb_ref_platform_non_sdk_32_classes=len(ref_platform_non_sdk_32_classes),
+        nb_def_platform_33_classes=len(platform_33_classes),
+        nb_def_platform_non_sdk_33_classes=len(platform_non_sdk_33_classes),
+        nb_def_sdk_33_classes=len(sdk_33_classes),
+        nb_ref_platform_non_sdk_33_classes=len(ref_platform_non_sdk_33_classes),
+        nb_def_platform_34_classes=len(platform_34_classes),
+        nb_def_platform_non_sdk_34_classes=len(platform_non_sdk_34_classes),
+        nb_def_sdk_34_classes=len(sdk_34_classes),
+        nb_ref_platform_non_sdk_34_classes=len(ref_platform_non_sdk_34_classes),
     )
 
 
-def analyze(apk: zipfile.ZipFile, sha256: str) -> ApkData:
+def analyze(apk: zipfile.ZipFile, sha256: str, verbose: bool = False) -> ApkData:
     classes_dex = set(
         filter(
             lambda name: name.startswith("classes") and name.endswith(".dex"),
@@ -166,7 +257,7 @@ def analyze(apk: zipfile.ZipFile, sha256: str) -> ApkData:
             has_non_consecutive_classes_dex = True
             break
 
-    platform_classes_data = scan_classes(apk, classes_dex)
+    platform_classes_data = scan_classes(apk, classes_dex, verbose=verbose)
 
     return ApkData(
         sha256=sha256,
