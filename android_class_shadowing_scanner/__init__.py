@@ -109,13 +109,13 @@ def main():
     # Case 2: apk from SHA256
     sha256s = []
     if args.sha256:
-        sha256s.append(args.sha256)
+        sha256s.append(args.sha256.upper())
     if args.sha256_list:
         with args.sha256_list.open("r") as file:
             for line in file:
                 if not line.strip():
                     continue
-                sha256s.append(line.strip())
+                sha256s.append(line.strip().upper())
 
     api_key = ""
     if args.api_key:
@@ -151,3 +151,31 @@ def main():
         else:
             with (args.output_dir / sha256).open("w") as file:
                 file.write(entry)
+
+
+def collect_to_db():
+    parser = ArgumentParser(
+        prog="Android Class Shadowing Scan Collector",
+        description="Collect Scan results into a database",
+    )
+    apk_parser = parser.add_mutually_exclusive_group(required=True)
+    parser.add_argument(
+        "--dir",
+        help="The directory where the scan results are",
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--db",
+        help="Path to the database",
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--androzoo-list",
+        help="The file 'latest.csv' or 'latest.csv.gz' from androzoo",
+        type=Path,
+        required=False,
+    )
+    args = parser.parse_args()
+    load_from_directory(args.dir, args.db, args.androzoo_list)
