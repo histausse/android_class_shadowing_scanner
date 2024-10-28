@@ -8,7 +8,7 @@ from pathlib import Path
 from getpass import getpass
 
 from .androzoo import download_apk
-from .data import ApkData
+from .data import ApkData, load_from_directory
 from .analysis import analyze
 
 
@@ -30,6 +30,11 @@ def main():
     apk_parser.add_argument(
         "--sha256-list",
         help="A file containing a list of application sha256s (one by line)",
+        type=Path,
+    )
+    apk_parser.add_argument(
+        "--logfile",
+        help="A file to store logs",
         type=Path,
     )
     key_parser = parser.add_mutually_exclusive_group(required=False)
@@ -67,7 +72,18 @@ def main():
         pass
     args = parser.parse_args()
 
+    if args.logfile is not None:
+        logfile = args.logfile
+    elif args.apk_list is not None:
+        logfile = Path(".") / f"scan-{args.apk_list.name}.log"
+    elif args.sha256_list is not None:
+        logfile = Path(".") / f"scan-{args.sha256_list.name}.log"
+    else:
+        logfile = None
+
     if args.output_dir:
+        if not args.output_dir.exists():
+            args.output_dir.mkdir(parents=True)
         if not args.output_dir.is_dir():
             raise RuntimeError("--output-dir must be a directory")
         args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -142,7 +158,9 @@ def main():
     for sha256 in sha256s:
         if args.output_dir and (args.output_dir / sha256).exists():
             continue
-        with zipfile.ZipFile(io.BytesIO(download_apk(sha256, api_key))) as apk:
+        with zipfile.ZipFile(
+            io.BytesIO(download_apk(sha256, api_key, logfile=logfile))
+        ) as apk:
             entry = analyze(apk, sha256, verbose=args.pprint)
         if args.pprint:
             pprint.pprint(entry)
@@ -150,7 +168,12 @@ def main():
             print(entry.to_string())
         else:
             with (args.output_dir / sha256).open("w") as file:
-                file.write(entry)
+                file.write(entry.to_string())
+    if args.output_dir:
+        if args.sha256_list:
+            print(f"finished {args.sha256_list}")
+        else:
+            print(f"finished {args.sha256}")
 
 
 def collect_to_db():
@@ -158,7 +181,6 @@ def collect_to_db():
         prog="Android Class Shadowing Scan Collector",
         description="Collect Scan results into a database",
     )
-    apk_parser = parser.add_mutually_exclusive_group(required=True)
     parser.add_argument(
         "--dir",
         help="The directory where the scan results are",
@@ -173,7 +195,7 @@ def collect_to_db():
     )
     parser.add_argument(
         "--androzoo-list",
-        help="The file 'latest.csv' or 'latest.csv.gz' from androzoo",
+        help="The file 'latest_with-added-date.csv' or 'latest_with-added-date.csv.gz' from androzoo",
         type=Path,
         required=False,
     )

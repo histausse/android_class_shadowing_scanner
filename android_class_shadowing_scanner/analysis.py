@@ -222,7 +222,7 @@ def analyze(apk: zipfile.ZipFile, sha256: str, verbose: bool = False) -> ApkData
             apk.namelist(),
         )
     )
-    dex_numbers = list(
+    dex_numbers = set(
         map(
             int,
             filter(
@@ -236,7 +236,6 @@ def analyze(apk: zipfile.ZipFile, sha256: str, verbose: bool = False) -> ApkData
             ),
         )
     )
-    dex_numbers.sort()
 
     has_non_numeric_classes_dex = False
     for name in classes_dex:
@@ -246,14 +245,21 @@ def analyze(apk: zipfile.ZipFile, sha256: str, verbose: bool = False) -> ApkData
             has_non_numeric_classes_dex = True
 
     has_non_consecutive_classes_dex = False
-    if "classes.dex" in classes_dex and dex_numbers:
-        has_non_consecutive_classes_dex = True
-    last_number = 1
-    for i in range(len(dex_numbers)):
-        if dex_numbers[i] == 0 or dex_numbers[i] == 1:
-            continue
-        # the list is sorted
-        if dex_numbers[i] != last_number + 1:
+    dex_numbers.discard(1)
+    dex_numbers.discard(0)
+    if dex_numbers:
+        max_dex_num = max(dex_numbers)
+    else:
+        if "classes.dex" in classes_dex:
+            max_dex_num = 1
+        else:
+            max_dex_num = 0
+    for i in range(max_dex_num):
+        if i == 0:
+            name = "classes.dex"
+        else:
+            name = f"classes{i+1}.dex"
+        if name not in classes_dex:
             has_non_consecutive_classes_dex = True
             break
 

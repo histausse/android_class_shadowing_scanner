@@ -60,8 +60,8 @@ def load_from_directory(
             for row in reader:
                 if row["sha256"] in androzoo_data:
                     androzoo_data[row["sha256"]] = (
-                        int(row["first_seen_year"]),
-                        int(row["vt_detection"]),
+                        int(row["added"].split("-")[0]),  # not worth parsing the date
+                        int(row["vt_detection"]) if row["vt_detection"] else -1,
                     )
 
     def data_it():

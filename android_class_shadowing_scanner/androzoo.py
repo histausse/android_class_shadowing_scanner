@@ -1,10 +1,26 @@
 import http.client
+import time
+import random
+from datetime import datetime
+from pathlib import Path
 
 
-def download_apk(sha256: str, api_key: str) -> bytes:
-    conn = http.client.HTTPSConnection("androzoo.uni.lu")
-    conn.request("GET", f"/api/download?apikey={api_key}&sha256={sha256}")
-    resp = conn.getresponse()
-    if resp.status != 200:
-        raise RuntimeError(f"Failled to download APK {sha256}: {resp.reason}")
-    return resp.read()
+def download_apk(sha256: str, api_key: str, logfile: Path | None = None) -> bytes:
+    while True:
+        try:
+            conn = http.client.HTTPSConnection("androzoo.uni.lu")
+            conn.request("GET", f"/api/download?apikey={api_key}&sha256={sha256}")
+            resp = conn.getresponse()
+            if resp.status != 200:
+                raise RuntimeError(f"Failled to download APK {sha256}: {resp.reason}")
+            data = resp.read()
+            return data
+        except Exception as e:
+            delay = random.randint(1, 6)
+            log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to download {sha256}: {e}, retry in {delay}s"
+            if logfile:
+                with logfile.open("a") as file:
+                    file.write(f"{log}\n")
+            else:
+                print(log)
+            time.sleep(delay)
