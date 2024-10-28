@@ -14,6 +14,9 @@ D8_CLASSES = {
     "Ldalvik/annotation/InnerClass;",
     "Ldalvik/annotation/Signature;",
     "Ldalvik/annotation/EnclosingMethod;",
+    "Ldalvik/annotation/EnclosingClass;",
+    "Ldalvik/annotation/Throws;",
+    "Ldalvik/annotation/MemberClasses;",
 }
 
 with (local_dir / "android-32" / "classes.txt").open() as file:
