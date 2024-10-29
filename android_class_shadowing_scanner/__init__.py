@@ -158,9 +158,10 @@ def main():
     for sha256 in sha256s:
         if args.output_dir and (args.output_dir / sha256).exists():
             continue
-        with zipfile.ZipFile(
-            io.BytesIO(download_apk(sha256, api_key, logfile=logfile))
-        ) as apk:
+        apk_bin = download_apk(sha256, api_key, logfile=logfile)
+        if apk_bin is None:
+            continue
+        with zipfile.ZipFile(io.BytesIO(apk_bin)) as apk:
             entry = analyze(apk, sha256, verbose=args.pprint)
         if args.pprint:
             pprint.pprint(entry)

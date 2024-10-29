@@ -38,10 +38,10 @@ def download_apk(
             else:
                 print(log)
             time.sleep(delay)
-        log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to download {sha256}, abort"
-        if logfile:
-            with logfile.open("a") as file:
-                file.write(f"{log}\n")
-        else:
-            print(log)
+    log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to download {sha256}, abort"
+    if logfile:
+        with logfile.open("a") as file:
+            file.write(f"{log}\n")
+    else:
+        print(log)
     return None
