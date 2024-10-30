@@ -1,7 +1,7 @@
 import zipfile
 import io
 import hashlib
-import pprint
+import json
 
 from argparse import ArgumentParser
 from pathlib import Path
@@ -53,8 +53,8 @@ def main():
         type=Path,
     )
     parser.add_argument(
-        "--pprint",
-        help="Print the result with pprint and add more information when available",
+        "--json",
+        help="Print the results in json format with additionnal data",
         action="store_true",
     )
 
@@ -82,6 +82,8 @@ def main():
     else:
         logfile = None
 
+    json_data = {}
+
     if args.output_dir:
         if not args.output_dir.exists():
             args.output_dir.mkdir(parents=True)
@@ -107,12 +109,15 @@ def main():
         if args.output_dir and (args.output_dir / sha256).exists():
             continue
 
-        if args.pprint:
-            print(f"APK: {str(apk_path)}")
         with apk_path.open("rb") as file:
             with zipfile.ZipFile(file) as apk:
                 try:
-                    entry = analyze(apk, sha256, verbose=args.pprint)
+                    if args.json:
+                        json_data[sha256] = {"file": str(apk_path)}
+                        json_out = json_data[sha256]
+                    else:
+                        json_out = None
+                    entry = analyze(apk, sha256, json_out=json_out)
                 except Exception as e:
                     log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to analyzed {sha256}: {e}, abort"
                     if logfile:
@@ -121,8 +126,6 @@ def main():
                     else:
                         print(log)
                     continue
-        if args.pprint:
-            pprint.pprint(entry)
         if not args.output_dir:
             print(entry.to_string())
         else:
@@ -130,6 +133,8 @@ def main():
                 file.write(entry)
 
     if apks:
+        if args.json:
+            print(json.dumps(json_data))
         exit()
 
     # Case 2: apk from SHA256
@@ -173,7 +178,11 @@ def main():
             continue
         with zipfile.ZipFile(io.BytesIO(apk_bin)) as apk:
             try:
-                entry = analyze(apk, sha256, verbose=args.pprint)
+                if args.json:
+                    json_out = json_data[sha256]
+                else:
+                    json_out = None
+                entry = analyze(apk, sha256, json_out=json_out)
             except Exception as e:
                 log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to analyzed {sha256}: {e}, abort"
                 if logfile:
@@ -183,8 +192,6 @@ def main():
                     print(log)
                 continue
 
-        if args.pprint:
-            pprint.pprint(entry)
         if not args.output_dir:
             print(entry.to_string())
         else:
@@ -195,6 +202,8 @@ def main():
             print(f"finished {args.sha256_list}")
         else:
             print(f"finished {args.sha256}")
+    if args.json:
+        print(json.dumps(json_data))
 
 
 def collect_to_db():
