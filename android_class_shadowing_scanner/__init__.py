@@ -317,10 +317,10 @@ def check_smali():
             smalli_dirs = []
             for dex in data[sha256]["class_dex"]:
                 if dex == "classes.dex":
-                    smalli_dirs.append(out / "apktool_out" / "smali")
+                    smalli_dirs.append(d / "apktool_out" / "smali")
                 else:
                     smalli_dirs.append(
-                        out / "apktool_out" / "smali_" + dex.removesuffix(".dex")
+                        d / "apktool_out" / "smali_" + dex.removesuffix(".dex")
                     )
             dist_dup_classes = set()
             for cl in data[sha256]["duplicated_classes"]:
