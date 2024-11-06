@@ -284,6 +284,7 @@ def check_smali():
         pass
     args = parser.parse_args()
 
+    apktool = args.apktool_jar.resolve()
     api_key = ""
     if args.api_key:
         api_key = args.api_key
@@ -330,7 +331,7 @@ def check_smali():
                     "java",
                     "-Xmx8G",
                     "-jar",
-                    args.apktool_jar,
+                    str(apktool),
                     "d",
                     "app.apk",
                     "-o",
