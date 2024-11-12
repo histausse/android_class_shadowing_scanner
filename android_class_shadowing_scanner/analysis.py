@@ -3,6 +3,7 @@ import io
 
 from dataclasses import dataclass, asdict
 from enum import IntEnum
+from pathlib import Path
 
 import androguard.core.dex  # type: ignore
 from androguard.core.dex import DEX  # type: ignore
@@ -78,7 +79,11 @@ class PlatformClassesData:
 
 
 def scan_classes(
-    apk: zipfile.ZipFile, file_names: set[str], json_out: dict | None = None
+    apk: zipfile.ZipFile,
+    file_names: set[str],
+    json_out: dict | None = None,
+    sdk34_classes_file: Path | None = None,
+    hidden_file: Path | None = None,
 ) -> PlatformClassesData:
     all_classes = set()
     duplicated_classes = set()
@@ -175,10 +180,22 @@ def scan_classes(
         data["sdk_34_classes"] = list(sdk_34_classes)
         data["platform_non_sdk_34_classes"] = list(platform_non_sdk_34_classes)
         data["ref_platform_non_sdk_34_classes"] = list(ref_platform_non_sdk_34_classes)
+    if sdk34_classes_file is not None:
+        with sdk34_classes_file.open("w") as file:
+            file.writelines(sorted(sdk_34_classes))
+    if hidden_file is not None:
+        with hidden_file.open("w") as file:
+            file.writelines(sorted(ref_platform_non_sdk_34_classes))
     return entry
 
 
-def analyze(apk: zipfile.ZipFile, sha256: str, json_out: dict | None = None) -> ApkData:
+def analyze(
+    apk: zipfile.ZipFile,
+    sha256: str,
+    json_out: dict | None = None,
+    sdk34_dir: Path | None = None,
+    hidden_dir: Path | None = None,
+) -> ApkData:
     classes_dex = set(
         filter(
             lambda name: name.startswith("classes") and name.endswith(".dex"),
@@ -226,7 +243,21 @@ def analyze(apk: zipfile.ZipFile, sha256: str, json_out: dict | None = None) -> 
             has_non_consecutive_classes_dex = True
             break
 
-    platform_classes_data = scan_classes(apk, classes_dex, json_out=json_out)
+    if sdk34_dir:
+        sdk34_classes_file = sdk34_dir / sha256
+    else:
+        sdk34_classes_file = None
+    if hidden_dir:
+        hidden_file = hidden_dir / sha256
+    else:
+        hidden_file = None
+    platform_classes_data = scan_classes(
+        apk,
+        classes_dex,
+        json_out=json_out,
+        sdk34_classes_file=sdk34_classes_file,
+        hidden_file=hidden_file,
+    )
 
     entry = ApkData(
         sha256=sha256,

@@ -57,6 +57,16 @@ def main():
         type=Path,
     )
     parser.add_argument(
+        "--output-dir-sdk34-classes",
+        help="SDK 34 redefinition",
+        type=Path,
+    )
+    parser.add_argument(
+        "--output-dir-hidden-api",
+        help="Reference to hidden api",
+        type=Path,
+    )
+    parser.add_argument(
         "--json",
         help="Print the results in json format with additionnal data",
         action="store_true",
@@ -95,6 +105,18 @@ def main():
             raise RuntimeError("--output-dir must be a directory")
         args.output_dir.mkdir(parents=True, exist_ok=True)
 
+    if args.output_dir_sdk34_classes:
+        if not args.output_dir_sdk34_classes.exists():
+            args.output_dir_sdk34_classes.mkdir(parents=True)
+        if not args.output_dir_sdk34_classes.is_dir():
+            raise RuntimeError("--output-dir-sdk34-classes must be a directory")
+
+    if args.output_dir_hidden_api:
+        if not args.output_dir_hidden_api.exists():
+            args.output_dir_hidden_api.mkdir(parents=True)
+        if not args.output_dir_hidden_api.is_dir():
+            raise RuntimeError("--output-dir-hidden-api must be a directory")
+
     # Case 1: apk from file
     apks = []
     if args.apk:
@@ -121,7 +143,13 @@ def main():
                         json_out = json_data[sha256]
                     else:
                         json_out = None
-                    entry = analyze(apk, sha256, json_out=json_out)
+                    entry = analyze(
+                        apk,
+                        sha256,
+                        json_out=json_out,
+                        sdk34_dir=args.output_dir_sdk34_classes,
+                        hidden_dir=args.output_dir_hidden_api,
+                    )
                 except Exception as e:
                     log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to analyzed {sha256}: {e}, abort"
                     if logfile:
@@ -186,7 +214,13 @@ def main():
                     json_out = json_data[sha256]
                 else:
                     json_out = None
-                entry = analyze(apk, sha256, json_out=json_out)
+                entry = analyze(
+                    apk,
+                    sha256,
+                    json_out=json_out,
+                    sdk34_dir=args.output_dir_sdk34_classes,
+                    hidden_dir=args.output_dir_hidden_api,
+                )
             except Exception as e:
                 log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to analyzed {sha256}: {e}, abort"
                 if logfile:
@@ -307,13 +341,14 @@ def check_smali():
     if not api_key:
         api_key = getpass(prompt="Androzoo API key: ").strip()
 
-    with sqlite3.connect(args.db) as conn:
-        apks = list(
-            map(
-                lambda t: t[0],
-                conn.execute("SELECT sha256 FROM data WHERE nb_duplicate_classes >= 1"),
-            )
-        )
+    #    with sqlite3.connect(args.db) as conn:
+    #        apks = list(
+    #            map(
+    #                lambda t: t[0],
+    #                conn.execute("SELECT sha256 FROM data WHERE nb_duplicate_classes >= 1"),
+    #            )
+    #        )
+    apks = ["E0467A3E79C344216EEEC9691E43C49DCE3230EB312979F7DC37AAC829077249"]
     data = {}
     for sha256 in apks:
         with tempfile.TemporaryDirectory() as tmpdirname:
@@ -356,6 +391,7 @@ def check_smali():
                 smali = None
                 for cdir in smalli_dirs:
                     if (cdir / cl_f).exists():
+                        print((cdir / cl_f))
                         with (cdir / cl_f).open() as file:
                             smali_new = file.read()
                         if smali is None:
