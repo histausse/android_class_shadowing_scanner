@@ -15,6 +15,7 @@ from datetime import datetime
 from .androzoo import download_apk
 from .data import ApkData, load_from_directory
 from .analysis import analyze
+from .data_mining import analyse_sdk_redef
 
 
 def main():
@@ -57,12 +58,17 @@ def main():
         type=Path,
     )
     parser.add_argument(
-        "--output-dir-sdk34-classes",
+        "--output-dir-def-sdk34-classes",
         help="SDK 34 redefinition",
         type=Path,
     )
     parser.add_argument(
-        "--output-dir-hidden-api",
+        "--output-dir-ref-hidden-api-34",
+        help="Reference to hidden api",
+        type=Path,
+    )
+    parser.add_argument(
+        "--output-dir-def-hidden-api-34",
         help="Reference to hidden api",
         type=Path,
     )
@@ -105,17 +111,22 @@ def main():
             raise RuntimeError("--output-dir must be a directory")
         args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    if args.output_dir_sdk34_classes:
-        if not args.output_dir_sdk34_classes.exists():
-            args.output_dir_sdk34_classes.mkdir(parents=True)
-        if not args.output_dir_sdk34_classes.is_dir():
-            raise RuntimeError("--output-dir-sdk34-classes must be a directory")
+    if args.output_dir_def_sdk34_classes:
+        if not args.output_dir_def_sdk34_classes.exists():
+            args.output_dir_def_sdk34_classes.mkdir(parents=True, exist_ok=True)
+        if not args.output_dir_def_sdk34_classes.is_dir():
+            raise RuntimeError("--output-dir-def-sdk34-classes must be a directory")
 
-    if args.output_dir_hidden_api:
-        if not args.output_dir_hidden_api.exists():
-            args.output_dir_hidden_api.mkdir(parents=True)
-        if not args.output_dir_hidden_api.is_dir():
-            raise RuntimeError("--output-dir-hidden-api must be a directory")
+    if args.output_dir_ref_hidden_api_34:
+        if not args.output_dir_ref_hidden_api_34.exists():
+            args.output_dir_ref_hidden_api_34.mkdir(parents=True, exist_ok=True)
+        if not args.output_dir_ref_hidden_api_34.is_dir():
+            raise RuntimeError("--output-dir-ref-hidden-api-34 must be a directory")
+    if args.output_dir_def_hidden_api_34:
+        if not args.output_dir_def_hidden_api_34.exists():
+            args.output_dir_def_hidden_api_34.mkdir(parents=True, exist_ok=True)
+        if not args.output_dir_def_hidden_api_34.is_dir():
+            raise RuntimeError("--output-dir-def-hidden-api-34 must be a directory")
 
     # Case 1: apk from file
     apks = []
@@ -147,8 +158,9 @@ def main():
                         apk,
                         sha256,
                         json_out=json_out,
-                        sdk34_dir=args.output_dir_sdk34_classes,
-                        hidden_dir=args.output_dir_hidden_api,
+                        sdk34_dir=args.output_dir_def_sdk34_classes,
+                        ref_hidden_dir=args.output_dir_ref_hidden_api_34,
+                        def_hidden_dir=args.output_dir_def_hidden_api_34,
                     )
                 except Exception as e:
                     log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to analyzed {sha256}: {e}, abort"
@@ -218,8 +230,9 @@ def main():
                     apk,
                     sha256,
                     json_out=json_out,
-                    sdk34_dir=args.output_dir_sdk34_classes,
-                    hidden_dir=args.output_dir_hidden_api,
+                    sdk34_dir=args.output_dir_def_sdk34_classes,
+                    ref_hidden_dir=args.output_dir_ref_hidden_api_34,
+                    def_hidden_dir=args.output_dir_def_hidden_api_34,
                 )
             except Exception as e:
                 log = f"[{datetime.today().strftime('%Y-%m-%d %H:%M:%S')}] Failed to analyzed {sha256}: {e}, abort"
@@ -408,3 +421,26 @@ def check_smali():
 
     with args.out.open("w") as f:
         json.dump(data, f)
+
+
+def data_mining():
+    parser = ArgumentParser(
+        prog="Data Mining",
+        description="Analyze result collected from the scan",
+    )
+    parser.add_argument(
+        "--db",
+        help="Path to the database storing the results",
+        type=Path,
+    )
+    parser.add_argument(
+        "--output-dir-def-sdk34-classes",
+        help="The directory storing the classes already in SDK 34 redefined by apks",
+        type=Path,
+    )
+    args = parser.parse_args()
+    if args.db is not None:
+        pass
+
+    if args.output_dir_def_sdk34_classes is not None:
+        analyse_sdk_redef(args.output_dir_def_sdk34_classes)

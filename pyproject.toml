@@ -11,6 +11,7 @@ androguard = "^4.1.2"
 
 SecretStorage = { version = "^3.3.3", optional = true }
 
+matplotlib = "^3.9.2"
 [tool.poetry.extras]
 secretstorage = ["SecretStorage"]
 
@@ -22,3 +23,4 @@ build-backend = "poetry.core.masonry.api"
 scan  = 'android_class_shadowing_scanner.__init__:main'
 collect-scan  = 'android_class_shadowing_scanner.__init__:collect_to_db'
 check-class-redef = 'android_class_shadowing_scanner.__init__:check_smali'
+data-mining = 'android_class_shadowing_scanner.__init__:data_mining'

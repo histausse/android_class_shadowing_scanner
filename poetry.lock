@@ -1712,4 +1712,4 @@ secretstorage = ["SecretStorage"]
 [metadata]
 lock-version = "2.0"
 python-versions = "^3.12"
-content-hash = "17b8e803d4fecdffce0e19b557cedc226cc67d501c8f86b8228af513d9dfc3e3"
+content-hash = "e1a0492abb5c7c774aa2cb67019441477990fd914cfb49c4c7530f8dfb8fb8ed"

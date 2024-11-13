@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 local_dir = Path(__file__).parent
 
@@ -51,3 +52,6 @@ with (local_dir / "android-34" / "sdk_classes.txt").open() as file:
         class_name = line.strip()
         if class_name:
             SDK_34_CLASSES.add(class_name)
+
+with (local_dir / "classes_min_max_sdk.json").open() as file:
+    MIN_MAX_SDK = json.load(file)

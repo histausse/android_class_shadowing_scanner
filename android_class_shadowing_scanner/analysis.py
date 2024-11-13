@@ -83,7 +83,8 @@ def scan_classes(
     file_names: set[str],
     json_out: dict | None = None,
     sdk34_classes_file: Path | None = None,
-    hidden_file: Path | None = None,
+    ref_hidden_file: Path | None = None,
+    def_hidden_file: Path | None = None,
 ) -> PlatformClassesData:
     all_classes = set()
     duplicated_classes = set()
@@ -184,9 +185,13 @@ def scan_classes(
         with sdk34_classes_file.open("w") as file:
             for l in sorted(sdk_34_classes):
                 file.write(f"{l}\n")
-    if hidden_file is not None:
-        with hidden_file.open("w") as file:
+    if ref_hidden_file is not None:
+        with ref_hidden_file.open("w") as file:
             for l in sorted(ref_platform_non_sdk_34_classes):
+                file.write(f"{l}\n")
+    if def_hidden_file is not None:
+        with def_hidden_file.open("w") as file:
+            for l in sorted(platform_non_sdk_34_classes):
                 file.write(f"{l}\n")
     return entry
 
@@ -196,7 +201,8 @@ def analyze(
     sha256: str,
     json_out: dict | None = None,
     sdk34_dir: Path | None = None,
-    hidden_dir: Path | None = None,
+    ref_hidden_dir: Path | None = None,
+    def_hidden_dir: Path | None = None,
 ) -> ApkData:
     classes_dex = set(
         filter(
@@ -249,16 +255,21 @@ def analyze(
         sdk34_classes_file = sdk34_dir / sha256
     else:
         sdk34_classes_file = None
-    if hidden_dir:
-        hidden_file = hidden_dir / sha256
+    if ref_hidden_dir:
+        ref_hidden_file = ref_hidden_dir / sha256
     else:
-        hidden_file = None
+        ref_hidden_file = None
+    if def_hidden_dir:
+        def_hidden_file = def_hidden_dir / sha256
+    else:
+        def_hidden_file = None
     platform_classes_data = scan_classes(
         apk,
         classes_dex,
         json_out=json_out,
         sdk34_classes_file=sdk34_classes_file,
-        hidden_file=hidden_file,
+        ref_hidden_file=ref_hidden_file,
+        def_hidden_file=def_hidden_file,
     )
 
     entry = ApkData(
