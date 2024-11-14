@@ -29,6 +29,9 @@ class ApkData:
     has_classes_dex_over_10: bool
     has_non_numeric_classes_dex: bool
     has_non_consecutive_classes_dex: bool
+    min_sdk_version: int = -1
+    max_sdk_version: int = -1
+    target_sdk_version: int = -1
     year: int = -1
     vt_detection: int = -1
 

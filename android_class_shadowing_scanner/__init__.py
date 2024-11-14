@@ -11,6 +11,8 @@ from pathlib import Path
 from getpass import getpass
 from datetime import datetime
 
+from androguard.core.apk import APK  # type: ignore
+
 
 from .androzoo import download_apk
 from .data import ApkData, load_from_directory
@@ -146,6 +148,7 @@ def main():
         if args.output_dir and (args.output_dir / sha256).exists():
             continue
 
+        androguard_apk = APK(str(apk_path))
         with apk_path.open("rb") as file:
             with zipfile.ZipFile(file) as apk:
                 try:
@@ -156,6 +159,7 @@ def main():
                         json_out = None
                     entry = analyze(
                         apk,
+                        androguard_apk,
                         sha256,
                         json_out=json_out,
                         sdk34_dir=args.output_dir_def_sdk34_classes,
@@ -220,6 +224,7 @@ def main():
         apk_bin = download_apk(sha256, api_key, logfile=logfile)
         if apk_bin is None:
             continue
+        androguard_apk = APK(apk_bin)
         with zipfile.ZipFile(io.BytesIO(apk_bin)) as apk:
             try:
                 if args.json:
@@ -228,6 +233,7 @@ def main():
                     json_out = None
                 entry = analyze(
                     apk,
+                    androguard_apk,
                     sha256,
                     json_out=json_out,
                     sdk34_dir=args.output_dir_def_sdk34_classes,

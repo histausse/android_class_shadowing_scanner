@@ -7,6 +7,7 @@ from pathlib import Path
 
 import androguard.core.dex  # type: ignore
 from androguard.core.dex import DEX  # type: ignore
+from androguard.core.apk import APK  # type: ignore
 
 # loguru -> logging framework used by androgard
 from loguru import logger  # type: ignore
@@ -198,6 +199,7 @@ def scan_classes(
 
 def analyze(
     apk: zipfile.ZipFile,
+    androguard_apk: APK,
     sha256: str,
     json_out: dict | None = None,
     sdk34_dir: Path | None = None,
@@ -283,6 +285,9 @@ def analyze(
         has_classes_dex_over_10=any(map(lambda x: x >= 10, dex_numbers)),
         has_non_numeric_classes_dex=has_non_numeric_classes_dex,
         has_non_consecutive_classes_dex=has_non_consecutive_classes_dex,
+        min_sdk_version=int(androguard_apk.get_min_sdk_version() or "-1"),
+        max_sdk_version=int(androguard_apk.get_max_sdk_version() or "-1"),
+        target_sdk_version=int(androguard_apk.get_target_sdk_version() or "-1"),
     )
     if json_out is not None:
         json_out["entry"] = asdict(entry)
