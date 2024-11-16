@@ -23,4 +23,5 @@ build-backend = "poetry.core.masonry.api"
 scan  = 'android_class_shadowing_scanner.__init__:main'
 collect-scan  = 'android_class_shadowing_scanner.__init__:collect_to_db'
 check-class-redef = 'android_class_shadowing_scanner.__init__:check_smali'
+check-platf-reder = 'android_class_shadowing_scanner.__init__:check_smali_platform'
 data-mining = 'android_class_shadowing_scanner.__init__:data_mining'
