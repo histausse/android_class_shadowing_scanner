@@ -658,7 +658,7 @@ def check_smali_platform():
 def data_mining():
     # use plt and numpy
     # those libs are iffy on the server so let's not import them when not needed
-    from .data_mining import analyse_sdk_redef
+    from .data_mining import analyse_sdk_redef, stats
 
     parser = ArgumentParser(
         prog="Data Mining",
@@ -668,15 +668,35 @@ def data_mining():
         "--db",
         help="Path to the database storing the results",
         type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--out",
+        help="Directory where to store results",
+        type=Path,
+        required=True,
     )
     parser.add_argument(
         "--output-dir-def-sdk34-classes",
         help="The directory storing the classes already in SDK 34 redefined by apks",
         type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--detail-class-redef",
+        help="Path to json file outputed by `check-class-redef`",
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        "--output-check-platform-redef",
+        help="The directory storing the result of smali comparision between platform classes and classes defined in apk (--output-dir of `check-platf-reder`)",
+        type=Path,
+        required=True,
     )
     args = parser.parse_args()
-    if args.db is not None:
-        pass
+
+    stats(args.db, args.out, args.output_check_platform_redef, args.detail_class_redef)
 
     if args.output_dir_def_sdk34_classes is not None:
-        analyse_sdk_redef(args.output_dir_def_sdk34_classes)
+        analyse_sdk_redef(args.output_dir_def_sdk34_classes, args.db, args.out)

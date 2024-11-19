@@ -8,6 +8,7 @@ DB="${SCRIPT_DIR}/data/app-2023-xp4.db"
 LIST=$(mktemp)
 APKTOOL="${SCRIPT_DIR}/apktool.jar"
 ANDROZOO_KEY="${SCRIPT_DIR}/.ZOO_KEY"
+OUT_DIR="app-2023-xp5.out"
 
 app_lst=(
   '00'
@@ -32,6 +33,7 @@ app_lst=(
   '19'
 )
 
+mkdir -p "${OUT_DIR}"
 unzip platforms.zip -d "${PLATFORM_DIR}"
 
 for ad in "${PLATFORM_DIR}"/**/{platform,sdk}; do
@@ -46,8 +48,8 @@ cd "${WD}"
 sqlite3 ${DB} 'SELECT sha256 FROM data WHERE nb_def_platform_32_classes >= 1 OR nb_def_platform_33_classes >= 1 OR nb_def_platform_34_classes >= 1;' > "${LIST}"
 
 N_CHUNK=$(python3 -c "print($(cat ${LIST} | wc -l)//20 + 1)")
-rm -r ./app-2023-exp4
-mkdir ./app-2023-exp4
+rm -r ./app-2023-exp5
+mkdir ./app-2023-exp5
 split -a 2 -d -l "${N_CHUNK}" "${LIST}" ./app-2023-exp4/
 
 worker () {
@@ -58,8 +60,8 @@ worker () {
 }
 
 for lst in ${app_lst[@]}; do
-    worker "./app-2023-exp4/${lst}" &
-    echo 1
+    worker "./app-2023-exp5/${lst}" &
+    sleep 1
 done
 
 echo 'PROCESS LAUNCHED'
