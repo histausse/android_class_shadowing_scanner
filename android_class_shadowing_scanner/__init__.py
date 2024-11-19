@@ -17,6 +17,7 @@ from androguard.core.apk import APK  # type: ignore
 
 from .androzoo import download_apk
 from .data import ApkData, load_from_directory
+from .cmp_smali import cmp_smali
 from .analysis import analyze
 
 
@@ -618,7 +619,12 @@ def check_smali_platform():
                 for smalli_dir in smalli_dirs:
                     if (smalli_dir / cl_f).exists():
                         with (smalli_dir / cl_f).open("r") as file:
-                            if file.read() != plt_smali:
+                            if not cmp_smali(
+                                file.read(),
+                                plt_smali,
+                                sha256,
+                                f"{a_sdk_dir / 'platform'}",
+                            ):
                                 plat_diff_smalli.add(cl)
                                 break
 
@@ -641,12 +647,27 @@ def check_smali_platform():
                 for smalli_dir in smalli_dirs:
                     if (smalli_dir / cl_f).exists():
                         with (smalli_dir / cl_f).open("r") as file:
-                            if file.read() != sdk_smali:
+                            if not cmp_smali(
+                                file.read(), sdk_smali, sha256, f"{a_sdk_dir / 'sdk'}"
+                            ):
                                 sdk_diff_smalli.add(cl)
                                 break
 
             data[f"sdk_{sdk_v}_diff_smalli"] = list(sdk_diff_smalli)
             data[f"platform_{sdk_v}_diff_smalli"] = list(plat_diff_smalli)
+
+        for cl in data["duplicated_classes"]:
+            cl_f = cl.removesuffix(";").removeprefix("L") + ".smali"
+            smali = None
+            for cdir in smalli_dirs:
+                if (cdir / cl_f).exists():
+                    with (cdir / cl_f).open() as file:
+                        smali_new = file.read()
+                    if smali is None:
+                        smali = smali_new
+                    elif not cmp_smali(smali, smali_new, sha256, sha256):
+                        dist_dup_classes.add(cl)
+        data["redef_classes"] = list(dist_dup_classes)
 
     if args.output_dir:
         with (args.output_dir / sha256).open("w") as file:

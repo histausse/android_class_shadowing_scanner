@@ -6,9 +6,16 @@ from pathlib import Path
 from .platform_classes import MIN_MAX_SDK
 
 from matplotlib import pyplot as plt
+import matplotlib
 
 
 def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef: Path):
+
+    occ_sdk34 = {}
+    occ_hid34 = {}
+    occ_self_redef = {}
+    occ_self = {}
+
     nb_sdk_cl_redef = 0
     nb_sdk_cl_id = 0
     nb_app_sdk_cl_redef = 0
@@ -23,6 +30,9 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
         l_nb_sdk_cl_id = 0
         for cl in data["sdk_34_classes"]:
             nb_sdk_cl_redef += 1
+            if cl not in occ_sdk34:
+                occ_sdk34[cl] = 0
+            occ_sdk34[cl] += 1
             if any(
                 [
                     cl not in data[lst]
@@ -45,6 +55,9 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
 
         l_nb_hid_cl_id = 0
         for cl in data["platform_non_sdk_34_classes"]:
+            if cl not in occ_hid34:
+                occ_hid34[cl] = 0
+            occ_hid34[cl] += 1
             nb_hid_cl_redef += 1
             if any(
                 [
@@ -72,6 +85,14 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
     with detail_class_redef.open("r") as fd:
         data = json.load(fd)
     for v in data.values():
+        for cl in v["redef_classes"]:
+            if cl not in occ_self_redef:
+                occ_self_redef[cl] = 0
+            occ_self_redef[cl] += 1
+        for cl in v["duplicated_classes"]:
+            if cl not in occ_self:
+                occ_self[cl] = 0
+            occ_self[cl] += 1
         if v["duplicated_classes"]:
             nb_app_self_shadow += 1
         if v["duplicated_classes"] and not v["redef_classes"]:
@@ -233,6 +254,88 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
         for row in data_only:
             writer.writerow(row)
 
+    # occ_sdk34 = {}
+    # occ_hid34 = {}
+    # occ_self_redef = {}
+    # occ_self = {}
+
+    print()
+    print(
+        "redefined class SDK                                               occurences"
+    )
+    print()
+    for cl in sorted(occ_sdk34.keys(), key=lambda x: occ_sdk34[x], reverse=True)[:10]:
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+    print()
+
+    print()
+    print(
+        "redefined class Hidden                                            occurences"
+    )
+    print()
+    for cl in sorted(occ_hid34.keys(), key=lambda x: occ_hid34[x], reverse=True)[:10]:
+        print(f"{cl:<70} {occ_hid34[cl]: >5}")
+    print()
+
+    print()
+    print(
+        "collision class Self                                              occurences"
+    )
+    print()
+    for cl in sorted(occ_self.keys(), key=lambda x: occ_self[x], reverse=True)[:10]:
+        print(f"{cl:<70} {occ_self[cl]: >5}")
+    print()
+
+    print()
+    print(
+        "redefined class Self                                              occurences"
+    )
+    print()
+    for cl in sorted(
+        occ_self_redef.keys(), key=lambda x: occ_self_redef[x], reverse=True
+    )[:10]:
+        print(f"{cl:<70} {occ_self_redef[cl]: >5}")
+    print()
+
+    print()
+    print(
+        "redefined class SDK <= 7                                          occurences"
+    )
+    print()
+    for cl in sorted(
+        filter(lambda cl: MIN_MAX_SDK[cl][0] == 7, occ_sdk34.keys()),
+        key=lambda x: occ_sdk34[x],
+        reverse=True,
+    )[:10]:
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+    print()
+
+    print()
+    print(
+        "redefined class SDK = 8                                           occurences"
+    )
+    print()
+    for cl in sorted(
+        filter(lambda cl: MIN_MAX_SDK[cl][0] == 8, occ_sdk34.keys()),
+        key=lambda x: occ_sdk34[x],
+        reverse=True,
+    )[:10]:
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+    print()
+
+    print()
+    print(
+        "redefined class SDK = 16                                          occurences"
+    )
+    print()
+    for cl in sorted(
+        filter(lambda cl: MIN_MAX_SDK[cl][0] == 16, occ_sdk34.keys()),
+        key=lambda x: occ_sdk34[x],
+        reverse=True,
+    )[:10]:
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+    print()
+
 
 def analyse_sdk_redef(folder: Path, db: Path, out: Path):
     with sqlite3.connect(db) as con:
@@ -289,6 +392,7 @@ def analyse_sdk_redef(folder: Path, db: Path, out: Path):
     for cl, n in classes_occ.items():
         cls_by_sdk[MIN_MAX_SDK[cl][0]] += n
 
+    matplotlib.rcParams.update({"font.size": 22})
     plt.figure(figsize=(20, 9), dpi=80)
     plt.bar(
         ["<=7" if i == 7 else str(i) for i in range(7, 35)],
@@ -308,6 +412,8 @@ def analyse_sdk_redef(folder: Path, db: Path, out: Path):
         edgecolor="black",
     )
     plt.legend(loc="upper left")
+    plt.ylabel("Nb Classes")
+    plt.xlabel("First SDK containing the class")
     plt.savefig(out / "redef_sdk_relative_min_sdk.pdf", format="pdf")
     plt.savefig(out / "redef_sdk_relative_min_sdk.svg", format="svg")
     plt.show()
@@ -332,6 +438,8 @@ def analyse_sdk_redef(folder: Path, db: Path, out: Path):
         edgecolor="black",
     )
     plt.legend(loc="upper left")
+    plt.ylabel("Nb Classes")
+    plt.xlabel("First SDK containing the class")
     plt.savefig(out / "redef_sdk_relative_targ_sdk.pdf", format="pdf")
     plt.savefig(out / "redef_sdk_relative_targ_sdk.svg", format="svg")
     plt.show()
