@@ -9,12 +9,14 @@ from matplotlib import pyplot as plt
 import matplotlib
 
 
-def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef: Path):
+def stats(db: Path, out: Path, folder_plat_diff_smali: Path):
 
     occ_sdk34 = {}
     occ_hid34 = {}
-    occ_self_redef = {}
     occ_self = {}
+    occ_sdk34_non_id = {}
+    occ_hid34_non_id = {}
+    occ_self_non_id = {}
 
     nb_sdk_cl_redef = 0
     nb_sdk_cl_id = 0
@@ -24,9 +26,32 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
     nb_hid_cl_id = 0
     nb_app_hid_cl_redef = 0
     nb_app_hid_cl_redef_false_pos = 0
+    nb_class_self_shadow = 0
+    nb_class_self_shadow_id = 0
+    nb_app_self_shadow = 0
+    nb_app_self_shadow_false_pos = 0
+
     for file in folder_plat_diff_smali.iterdir():
         with file.open("r") as fd:
             data = json.load(fd)
+        if not data["apktool-finished"]:
+            continue
+        for cl in data["redef_classes"]:
+            if cl not in occ_self_non_id:
+                occ_self_non_id[cl] = 0
+            occ_self_non_id[cl] += 1
+        for cl in data["duplicated_classes"]:
+            if cl not in occ_self:
+                occ_self[cl] = 0
+            occ_self[cl] += 1
+        if data["duplicated_classes"]:
+            nb_app_self_shadow += 1
+        if data["duplicated_classes"] and not data["redef_classes"]:
+            nb_app_self_shadow_false_pos += 1
+        nb_class_self_shadow += len(data["duplicated_classes"])
+        nb_class_self_shadow_id += len(data["duplicated_classes"]) - len(
+            data["redef_classes"]
+        )
         l_nb_sdk_cl_id = 0
         for cl in data["sdk_34_classes"]:
             nb_sdk_cl_redef += 1
@@ -47,6 +72,10 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
                 ]
             ):
                 l_nb_sdk_cl_id += 1
+            else:
+                if cl not in occ_sdk34_non_id:
+                    occ_sdk34_non_id[cl] = 0
+                occ_sdk34_non_id[cl] += 1
         nb_sdk_cl_id += l_nb_sdk_cl_id
         if data["sdk_34_classes"]:
             nb_app_sdk_cl_redef += 1
@@ -70,6 +99,10 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
                 ]
             ):
                 l_nb_hid_cl_id += 1
+            else:
+                if cl not in occ_hid34_non_id:
+                    occ_hid34_non_id[cl] = 0
+                occ_hid34_non_id[cl] += 1
         nb_hid_cl_id += l_nb_hid_cl_id
         if data["platform_non_sdk_34_classes"]:
             nb_app_hid_cl_redef += 1
@@ -78,29 +111,6 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
             and len(data["platform_non_sdk_34_classes"]) == l_nb_hid_cl_id
         ):
             nb_app_hid_cl_redef_false_pos += 1
-    nb_class_self_shadow = 0
-    nb_class_self_shadow_id = 0
-    nb_app_self_shadow = 0
-    nb_app_self_shadow_false_pos = 0
-    with detail_class_redef.open("r") as fd:
-        data = json.load(fd)
-    for v in data.values():
-        for cl in v["redef_classes"]:
-            if cl not in occ_self_redef:
-                occ_self_redef[cl] = 0
-            occ_self_redef[cl] += 1
-        for cl in v["duplicated_classes"]:
-            if cl not in occ_self:
-                occ_self[cl] = 0
-            occ_self[cl] += 1
-        if v["duplicated_classes"]:
-            nb_app_self_shadow += 1
-        if v["duplicated_classes"] and not v["redef_classes"]:
-            nb_app_self_shadow_false_pos += 1
-        nb_class_self_shadow += len(v["duplicated_classes"])
-        nb_class_self_shadow_id += len(v["duplicated_classes"]) - len(
-            v["redef_classes"]
-        )
 
     prop_id_self_cl = round(100 * nb_class_self_shadow_id / nb_class_self_shadow, 2)
     prop_id_self_ap = round(100 * nb_app_self_shadow_false_pos / nb_app_self_shadow, 2)
@@ -110,10 +120,11 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
     prop_id_hid_ap = round(100 * nb_app_hid_cl_redef_false_pos / nb_app_hid_cl_redef, 2)
     tot_prop_id = round(
         100
-        * (nb_class_self_shadow_id + nb_sdk_cl_id + 100 * nb_hid_cl_id)
+        * (nb_class_self_shadow_id + nb_sdk_cl_id + nb_hid_cl_id)
         / (nb_class_self_shadow + nb_sdk_cl_redef + nb_hid_cl_redef),
         2,
     )
+
     print(
         f"Self classes: {nb_class_self_shadow_id}/{nb_class_self_shadow}: {prop_id_self_cl}%"
     )
@@ -260,80 +271,66 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path, detail_class_redef:
     # occ_self = {}
 
     print()
-    print(
-        "redefined class SDK                                               occurences"
-    )
+    print(f"redefined class SDK      {' '*40} occurences    disctinct")
     print()
     for cl in sorted(occ_sdk34.keys(), key=lambda x: occ_sdk34[x], reverse=True)[:10]:
-        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}        {occ_sdk34_non_id.get(cl, 0): >5}")
     print()
 
     print()
-    print(
-        "redefined class Hidden                                            occurences"
-    )
+    print(f"redefined class Hidden   {' '*40} occurences    disctinct")
     print()
     for cl in sorted(occ_hid34.keys(), key=lambda x: occ_hid34[x], reverse=True)[:10]:
-        print(f"{cl:<70} {occ_hid34[cl]: >5}")
+        print(f"{cl:<70} {occ_hid34[cl]: >5}        {occ_hid34_non_id.get(cl, 0): >5}")
     print()
 
     print()
-    print(
-        "collision class Self                                              occurences"
-    )
+    print(f"collision class Self     {' '*40} occurences    disctinct")
     print()
     for cl in sorted(occ_self.keys(), key=lambda x: occ_self[x], reverse=True)[:10]:
-        print(f"{cl:<70} {occ_self[cl]: >5}")
+        print(f"{cl:<70} {occ_self[cl]: >5}        {occ_self_non_id.get(cl, 0): >5}")
     print()
 
     print()
-    print(
-        "redefined class Self                                              occurences"
-    )
+    print(f"redefined class Self     {' '*40} occurences")
     print()
     for cl in sorted(
-        occ_self_redef.keys(), key=lambda x: occ_self_redef[x], reverse=True
+        occ_self_non_id.keys(), key=lambda x: occ_self_non_id[x], reverse=True
     )[:10]:
-        print(f"{cl:<70} {occ_self_redef[cl]: >5}")
+        print(f"{cl:<70} {occ_self_non_id[cl]: >5}")
     print()
 
     print()
-    print(
-        "redefined class SDK <= 7                                          occurences"
-    )
+    print(f"redefined class SDK <= 7 {' '*40} occurences    disctinct")
     print()
     for cl in sorted(
         filter(lambda cl: MIN_MAX_SDK[cl][0] == 7, occ_sdk34.keys()),
         key=lambda x: occ_sdk34[x],
         reverse=True,
     )[:10]:
-        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}        {occ_sdk34_non_id.get(cl, 0): >5}")
     print()
 
     print()
-    print(
-        "redefined class SDK = 8                                           occurences"
-    )
+    print(f"redefined class SDK = 8  {' '*40} occurences    disctinct")
     print()
     for cl in sorted(
         filter(lambda cl: MIN_MAX_SDK[cl][0] == 8, occ_sdk34.keys()),
         key=lambda x: occ_sdk34[x],
         reverse=True,
     )[:10]:
-        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}        {occ_sdk34_non_id.get(cl, 0): >5}")
     print()
 
     print()
-    print(
-        "redefined class SDK = 16                                          occurences"
-    )
+    print(f"redefined class SDK = 16 {' '*40} occurences    disctinct")
     print()
     for cl in sorted(
         filter(lambda cl: MIN_MAX_SDK[cl][0] == 16, occ_sdk34.keys()),
         key=lambda x: occ_sdk34[x],
         reverse=True,
     )[:10]:
-        print(f"{cl:<70} {occ_sdk34[cl]: >5}")
+        print(f"{cl:<70} {occ_sdk34[cl]: >5}        {occ_sdk34_non_id.get(cl, 0): >5}")
     print()
 
 
@@ -360,18 +357,19 @@ def analyse_sdk_redef(folder: Path, db: Path, out: Path):
         apk_min_sdk = min_sdks[file.name]
         apk_targ_sdk = targ_sdks[file.name]
         with file.open("r") as fp:
-            for cl in fp:
-                if cl.strip():
-                    cls.add(cl.strip())
-                    cl_min_sdk, _ = MIN_MAX_SDK[cl.strip()]
-                    if cl_min_sdk < apk_min_sdk:
-                        cls_by_sdk_under_min[cl_min_sdk] += 1
-                    else:
-                        cls_by_sdk_over_min[cl_min_sdk] += 1
-                    if cl_min_sdk < apk_targ_sdk:
-                        cls_by_sdk_under_targ[cl_min_sdk] += 1
-                    else:
-                        cls_by_sdk_over_targ[cl_min_sdk] += 1
+            data = json.load(fp)
+
+        for cl in data["sdk_34_classes"]:
+            cls.add(cl)
+            cl_min_sdk, _ = MIN_MAX_SDK[cl]
+            if cl_min_sdk < apk_min_sdk:
+                cls_by_sdk_under_min[cl_min_sdk] += 1
+            else:
+                cls_by_sdk_over_min[cl_min_sdk] += 1
+            if cl_min_sdk < apk_targ_sdk:
+                cls_by_sdk_under_targ[cl_min_sdk] += 1
+            else:
+                cls_by_sdk_over_targ[cl_min_sdk] += 1
         classes_by_app[file.name] = cls
 
     classes_occ = {}

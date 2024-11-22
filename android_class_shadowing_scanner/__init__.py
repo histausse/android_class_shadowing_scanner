@@ -294,145 +294,6 @@ def collect_to_db():
 def check_smali():
     parser = ArgumentParser(
         prog="Smalli Check",
-        description="Check if duplicated classes have distinct smali",
-    )
-    parser.add_argument(
-        "--db",
-        help="Path to the database storing the results",
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
-        "--out",
-        help="Path to the file where to store the results",
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
-        "--apktool-jar",
-        help="Path to the apktool jar file",
-        type=Path,
-        required=True,
-    )
-    key_parser = parser.add_mutually_exclusive_group(required=False)
-    key_parser.add_argument(
-        "--api-key-file",
-        help="The path to a file containing the Androzoo API key",
-        type=Path,
-    )
-    key_parser.add_argument(
-        "--api-key", help="The Androzoo API key (Usage NOT recommanded)", type=str
-    )
-    SECRET_STORAGE_IMPORTED = False
-    try:
-        import secretstorage
-
-        SECRET_STORAGE_IMPORTED = True
-
-        key_parser.add_argument(
-            "--api-key-keyring-id",
-            help="The ID of the Androzoo API key in the secret service storage",
-            type=str,
-        )
-    except ModuleNotFoundError:
-        pass
-    args = parser.parse_args()
-
-    apktool = args.apktool_jar.resolve()
-    api_key = ""
-    if args.api_key:
-        api_key = args.api_key
-    if args.api_key_file:
-        with args.api_key_file.open("r") as file:
-            api_key = file.read().strip()
-    if SECRET_STORAGE_IMPORTED and not api_key:
-        if args.api_key_keyring_id:
-            key_id = args.api_key_keyring_id
-        else:
-            key_id = "androzoo"
-        try:
-            with secretstorage.dbus_init() as connection:
-                collection = secretstorage.get_default_collection(connection)
-                item = next(collection.search_items({"Title": key_id}))
-                item.unlock()
-                api_key = item.get_secret().decode("utf-8").strip()
-        except:
-            pass
-    if not api_key:
-        api_key = getpass(prompt="Androzoo API key: ").strip()
-
-    with sqlite3.connect(args.db) as conn:
-        apks = list(
-            map(
-                lambda t: t[0],
-                conn.execute("SELECT sha256 FROM data WHERE nb_duplicate_classes >= 1"),
-            )
-        )
-    data = {}
-    for sha256 in apks:
-        with tempfile.TemporaryDirectory() as tmpdirname:
-            d = Path(tmpdirname)
-            apk_bin = download_apk(sha256, api_key, logfile=None)
-            if apk_bin is None:
-                continue
-            with (d / "app.apk").open("wb") as fp:
-                fp.write(apk_bin)
-            androguard_apk = APK(str(d / "app.apk"))
-            with zipfile.ZipFile(io.BytesIO(apk_bin)) as apk:
-                data[sha256] = {}
-                entry = analyze(apk, androguard_apk, sha256, json_out=data[sha256])
-            r = subprocess.run(
-                [
-                    "java",
-                    "-Xmx8G",
-                    "-jar",
-                    str(apktool),
-                    "d",
-                    "app.apk",
-                    "-o",
-                    "apktool_out",
-                ],
-                cwd=d,
-            )
-            data[sha256]["apktool-finished"] = (r.returncode == 0) and (
-                d / "apktool_out" / "apktool.yml"
-            ).exists()
-            smalli_dirs = []
-            for dex in data[sha256]["class_dex"]:
-                if dex == "classes.dex":
-                    smalli_dirs.append(d / "apktool_out" / "smali")
-                else:
-                    smalli_dirs.append(
-                        d / "apktool_out" / ("smali_" + dex.removesuffix(".dex"))
-                    )
-            dist_dup_classes = set()
-            for cl in data[sha256]["duplicated_classes"]:
-                cl_f = cl.removesuffix(";").removeprefix("L") + ".smali"
-                smali = None
-                for cdir in smalli_dirs:
-                    if (cdir / cl_f).exists():
-                        print((cdir / cl_f))
-                        with (cdir / cl_f).open() as file:
-                            smali_new = file.read()
-                        if smali is None:
-                            smali = smali_new
-                        elif smali != smali_new:
-                            dist_dup_classes.add(cl)
-            data[sha256]["redef_classes"] = list(dist_dup_classes)
-            if data[sha256]["redef_classes"]:
-                print(f"{sha256}:")
-                for c in data[sha256]["redef_classes"]:
-                    print(f"    {c}")
-            else:
-                print(f"{sha256}: No true redefinition")
-
-    with args.out.open("w") as f:
-        json.dump(data, f)
-
-
-def check_smali_platform():
-    parser = ArgumentParser(
-        prog="Smalli Check",
         description="Check if duplicated classes are distinct from the actual sources",
     )
     parser.add_argument(
@@ -563,6 +424,7 @@ def check_smali_platform():
                 "apktool_out",
             ],
             cwd=d,
+            capture_output=True,  # just avoid spamming
         )
         data["apktool-finished"] = (r.returncode == 0) and (
             d / "apktool_out" / "apktool.yml"
@@ -699,26 +561,12 @@ def data_mining():
         required=True,
     )
     parser.add_argument(
-        "--output-dir-def-sdk34-classes",
-        help="The directory storing the classes already in SDK 34 redefined by apks",
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
-        "--detail-class-redef",
-        help="Path to json file outputed by `check-class-redef`",
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
         "--output-check-platform-redef",
-        help="The directory storing the result of smali comparision between platform classes and classes defined in apk (--output-dir of `check-platf-reder`)",
+        help="The directory storing the result of smali comparision between platform classes and classes defined in apk (--output-dir of `check-smali`)",
         type=Path,
         required=True,
     )
     args = parser.parse_args()
 
-    stats(args.db, args.out, args.output_check_platform_redef, args.detail_class_redef)
-
-    if args.output_dir_def_sdk34_classes is not None:
-        analyse_sdk_redef(args.output_dir_def_sdk34_classes, args.db, args.out)
+    stats(args.db, args.out, args.output_check_platform_redef)
+    # analyse_sdk_redef(args.output_check_platform_redef, args.db, args.out)

@@ -6,6 +6,10 @@ def cmp_smali(sm1: str, sm2: str, sha256_1: str = "", sha256_2: str = "") -> boo
     for m in meths_1.keys():
         s1 = meths_1[m]
         s2 = meths_2[m]
+        if len(s1) > 1:
+            print(f"method {m} in {sha256_1} has multiple implementation")
+        if len(s2) > 1:
+            print(f"method {m} in {sha256_2} has multiple implementation")
         for b1 in s1:
             match = False
             for b2 in s2:
