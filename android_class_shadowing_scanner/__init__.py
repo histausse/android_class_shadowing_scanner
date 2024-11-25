@@ -400,6 +400,8 @@ def check_smali():
     #        )
     #    )
     sha256 = args.sha256
+    if args.output_dir and (args.output_dir / sha256).exists():
+        return
     data = {}
     with tempfile.TemporaryDirectory() as tmpdirname:
         d = Path(tmpdirname)
