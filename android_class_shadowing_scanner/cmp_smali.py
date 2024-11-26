@@ -50,8 +50,9 @@ def get_methods(sm: str, sha256: str = "") -> dict[str, list[list[str]]]:
         if (
             current_meth is not None
             and striped
-            and not striped.startswith(".line ")
-            and not striped.startswith(".param ")
+            # and not striped.startswith(".line ")
+            # and not striped.startswith(".param ")
+            and not striped.startswith(".")
         ):
             current_body.append(striped)
         if striped.startswith(".method "):

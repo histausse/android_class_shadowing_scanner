@@ -571,4 +571,4 @@ def data_mining():
     args = parser.parse_args()
 
     stats(args.db, args.out, args.output_check_platform_redef)
-    # analyse_sdk_redef(args.output_check_platform_redef, args.db, args.out)
+    analyse_sdk_redef(args.output_check_platform_redef, args.db, args.out)
