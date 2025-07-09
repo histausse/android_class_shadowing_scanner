@@ -495,7 +495,7 @@ def check_smali():
             for cl in data[f"sdk_{sdk_v}_classes"]:
                 cl_f = cl.removesuffix(";").removeprefix("L") + ".smali"
                 sdk_files = []
-                for smalli_dir in plat_smalli_dirs:
+                for smalli_dir in sdk_smalli_dirs:
                     if (smalli_dir / cl_f).exists():
                         sdk_files.append(smalli_dir / cl_f)
                 if len(sdk_files) == 0:

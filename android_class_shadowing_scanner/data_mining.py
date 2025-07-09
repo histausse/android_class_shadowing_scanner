@@ -480,6 +480,15 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path):
     )[:10]:
         print(f"    {pk:<70} {occ_package_hid34_non_id[pk]}")
 
+    print()
+    print("Top 10 java.utis.stream")
+    for cl in sorted(
+        filter(lambda x: x.startswith("Ljava/util/stream/"), occ_hid34.keys()),
+        key=lambda x: occ_hid34[x],
+        reverse=True,
+    )[:10]:
+        print(f"    {cl:<70} {occ_hid34[cl]}")
+
 
 def analyse_sdk_redef(folder: Path, db: Path, out: Path):
     with sqlite3.connect(db) as con:
