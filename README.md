@@ -22,7 +22,7 @@ You need `python3` installed (`3.13` should work).
 The experiment run in 4 steps.
 
 The first one is run with `bash scan.sh` which download the applications from androzoo and check the classes definitions for shadowing.
-Make sure to wait for the 20 workers to finish before running the next steps. This can take some time.
+Make sure to wait for all the workers to finish before running the next steps. This can take some time.
 
 The next step is run with `bash digest.sh`, it will store the result in a sqlite database.
 
