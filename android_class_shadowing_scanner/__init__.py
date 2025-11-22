@@ -41,7 +41,7 @@ def main():
         help="A file containing a list of application sha256s (one by line)",
         type=Path,
     )
-    apk_parser.add_argument(
+    parser.add_argument(
         "--logfile",
         help="A file to store logs",
         type=Path,

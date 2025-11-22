@@ -113,12 +113,32 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path):
         ):
             nb_app_hid_cl_redef_false_pos += 1
 
-    prop_id_self_cl = round(100 * nb_class_self_shadow_id / nb_class_self_shadow, 2)
-    prop_id_self_ap = round(100 * nb_app_self_shadow_false_pos / nb_app_self_shadow, 2)
-    prop_id_sdk_cl = round(100 * nb_sdk_cl_id / nb_sdk_cl_redef, 2)
-    prop_id_sdk_ap = round(100 * nb_app_sdk_cl_redef_false_pos / nb_app_sdk_cl_redef, 2)
-    prop_id_hid_cl = round(100 * nb_hid_cl_id / nb_hid_cl_redef, 2)
-    prop_id_hid_ap = round(100 * nb_app_hid_cl_redef_false_pos / nb_app_hid_cl_redef, 2)
+    prop_id_self_cl = (
+        round(100 * nb_class_self_shadow_id / nb_class_self_shadow, 2)
+        if nb_class_self_shadow != 0
+        else 0
+    )
+    prop_id_self_ap = (
+        round(100 * nb_app_self_shadow_false_pos / nb_app_self_shadow, 2)
+        if nb_app_self_shadow != 0
+        else 0
+    )
+    prop_id_sdk_cl = (
+        round(100 * nb_sdk_cl_id / nb_sdk_cl_redef, 2) if nb_sdk_cl_redef != 0 else 0
+    )
+    prop_id_sdk_ap = (
+        round(100 * nb_app_sdk_cl_redef_false_pos / nb_app_sdk_cl_redef, 2)
+        if nb_app_sdk_cl_redef != 0
+        else 0
+    )
+    prop_id_hid_cl = (
+        round(100 * nb_hid_cl_id / nb_hid_cl_redef, 2) if nb_hid_cl_redef != 0 else 0
+    )
+    prop_id_hid_ap = (
+        round(100 * nb_app_hid_cl_redef_false_pos / nb_app_hid_cl_redef, 2)
+        if nb_app_hid_cl_redef != 0
+        else 0
+    )
     tot_prop_id = round(
         100
         * (nb_class_self_shadow_id + nb_sdk_cl_id + nb_hid_cl_id)
@@ -218,10 +238,11 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path):
                 f"SELECT AVG(target_sdk_version) FROM data WHERE target_sdk_version>=0 AND {field}>=1;"
             ).fetchone()[0]
             avg_all = cur.execute(f"SELECT AVG({field}) FROM data;").fetchone()[0]
-            median = cur.execute(
+            median_tmp = cur.execute(
                 f"SELECT {field} FROM data WHERE {field}>=1 ORDER BY {field} "
                 f"LIMIT 1 OFFSET (SELECT COUNT(*) FROM data WHERE {field}>=1) / 2;"
-            ).fetchone()[0]
+            ).fetchone()
+            median = median_tmp[0] if median_tmp is not None else 0
             median_all = cur.execute(
                 f"SELECT {field} FROM data ORDER BY {field} "
                 "LIMIT 1 OFFSET (SELECT COUNT(*) FROM data) / 2;"
@@ -238,13 +259,25 @@ def stats(db: Path, out: Path, folder_plat_diff_smali: Path):
                 {
                     "method": name,
                     "nbapp": nb_app,
-                    "avgshadow": round(avg, 1),
+                    "avgshadow": round(avg, 1) if avg is not None else None,
                     "median": median,
                     "id": id,
-                    "avgtargetsdk": round(avg_target_sdk, 1),
-                    "avgminsdk": round(avg_min_sdk, 1),
-                    "ratioapp": round(100 * nb_app / nb_apk_all, 2),
-                    "ratiomal": round(100 * nb_mal / nb_app, 2),
+                    "avgtargetsdk": (
+                        round(avg_target_sdk, 1) if avg_target_sdk is not None else None
+                    ),
+                    "avgminsdk": (
+                        round(avg_min_sdk, 1) if avg_min_sdk is not None else None
+                    ),
+                    "ratioapp": (
+                        round(100 * nb_app / nb_apk_all, 2)
+                        if nb_app is not None
+                        else None
+                    ),
+                    "ratiomal": (
+                        round(100 * nb_mal / nb_app, 2)
+                        if nb_mal is not None and nb_app != 0
+                        else 0
+                    ),
                 }
             )
             data_all.append(

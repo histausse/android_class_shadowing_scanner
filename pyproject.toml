@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Detect if an Android application is in a situation that may lead to class spoofing."
 authors = ["Jean-Marie Mineau <jean-marie.mineau@inria.fr>"]
 readme = "README.md"
+license = "AGPL-3.0-or-later"
 
 [tool.poetry.dependencies]
 python = "^3.12"

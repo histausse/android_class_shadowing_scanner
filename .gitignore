@@ -1,4 +1,6 @@
 __pycache__
-test_apks.txt
+app-2023.out/
 dist
-data
+.ZOO_KEY
+latest_with-added-date.csv.gz
+apktool.jar
